@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'expo-router';
+import { router } from 'expo-router';
 import {
   View,
   Text,
@@ -8,46 +8,97 @@ import {
   TextInput,
   KeyboardAvoidingView,
   Platform,
-  Alert
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
-import { collection, query, where, getDocs } from 'firebase/firestore';
-import { db } from '../../config'; // Ensure this path is correct
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, updateDoc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../../config';
 
 export default function LoginScreen() {
-  const navigation = useNavigation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const handleLogin = async () => {
+    // Validation
+    if (!email || !password) {
+      Alert.alert('Error', 'Please enter both email and password');
+      return;
+    }
+
+    setLoading(true);
+
     try {
-      const usersRef = collection(db, 'users');
-      const q = query(usersRef, where('email', '==', email));
-      const querySnapshot = await getDocs(q);
+      // Sign in with Firebase Auth
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
 
-      if (querySnapshot.empty) {
-        Alert.alert('Error', 'No user found with this email');
-        return;
+      // Update last login time in Firestore
+      try {
+        const userDocRef = doc(db, 'users', user.uid);
+        await updateDoc(userDocRef, {
+          lastLogin: new Date().toISOString(),
+        });
+      } catch (firestoreError) {
+        // Don't fail login if Firestore update fails
+        console.log('Failed to update last login:', firestoreError);
       }
 
-      let isAuthenticated = false;
-
-      querySnapshot.forEach((doc) => {
-        const userData = doc.data();
-        if (userData.password === password) {
-          isAuthenticated = true;
-        }
-      });
-
-      if (isAuthenticated) {
-        Alert.alert('Success', 'Logged in successfully!');
-        navigation.navigate('home_member'); //  navigate to home_member instead of home
-      } else {
-        Alert.alert('Error', 'Incorrect password');
+      // Get user data from Firestore
+      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      
+      if (userDoc.exists()) {
+        const userData = userDoc.data();
+        console.log('User logged in:', userData.fullName);
       }
-    } catch (error) {
-      console.error('Login error:', error);
-      Alert.alert('Error', 'Something went wrong. Try again.');
+
+      Alert.alert(
+        'Success', 
+        'Logged in successfully!',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              // Clear form
+              setEmail('');
+              setPassword('');
+              // Navigate to home_member screen
+              router.replace('/(tabs)/home_member');
+            }
+          }
+        ]
+      );
+
+    } catch (error: any) {
+      let errorMessage = 'Login failed. Please try again.';
+      
+      switch (error.code) {
+        case 'auth/user-not-found':
+          errorMessage = 'No account found with this email address.';
+          break;
+        case 'auth/wrong-password':
+          errorMessage = 'Incorrect password.';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address.';
+          break;
+        case 'auth/user-disabled':
+          errorMessage = 'This account has been disabled.';
+          break;
+        case 'auth/too-many-requests':
+          errorMessage = 'Too many failed attempts. Please try again later.';
+          break;
+        case 'auth/network-request-failed':
+          errorMessage = 'Network error. Please check your connection.';
+          break;
+        default:
+          errorMessage = error.message || errorMessage;
+      }
+      
+      Alert.alert('Login Failed', errorMessage);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -56,7 +107,8 @@ export default function LoginScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
-      <Text style={styles.title}>Login</Text>
+      <Text style={styles.title}>Welcome Back</Text>
+      <Text style={styles.subtitle}>Sign in to continue</Text>
 
       <TextInput
         style={styles.input}
@@ -66,6 +118,7 @@ export default function LoginScreen() {
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
       />
 
       <TextInput
@@ -75,16 +128,24 @@ export default function LoginScreen() {
         value={password}
         onChangeText={setPassword}
         secureTextEntry
+        autoCapitalize="none"
       />
 
-      <TouchableOpacity style={styles.loginButton} onPress={handleLogin}>
-        <Link href='/(tabs)/home_member'><Text style={styles.loginButtonText}>Login</Text></Link>
+      <TouchableOpacity 
+        style={[styles.loginButton, loading && styles.disabledButton]} 
+        onPress={handleLogin}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.loginButtonText}>Sign In</Text>
+        )}
       </TouchableOpacity>
 
-      <TouchableOpacity onPress={() => navigation.navigate('signup')}>
+      <TouchableOpacity onPress={() => router.push('/(tabs)/signup')}>
         <Text style={styles.linkText}>
-          Don't have an account?{' '}
-          <Link href='/(tabs)/signup'><Text style={styles.linkBold}>Sign Up</Text></Link>
+          Don't have an account? <Text style={styles.linkBold}>Sign Up</Text>
         </Text>
       </TouchableOpacity>
     </KeyboardAvoidingView>
@@ -103,6 +164,11 @@ const styles = StyleSheet.create({
     fontSize: 28,
     fontWeight: 'bold',
     color: '#fff',
+    marginBottom: 8,
+  },
+  subtitle: {
+    fontSize: 16,
+    color: '#888',
     marginBottom: 30,
   },
   input: {
@@ -125,6 +191,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
     marginBottom: 20,
+  },
+  disabledButton: {
+    backgroundColor: '#166534',
   },
   loginButtonText: {
     color: '#fff',

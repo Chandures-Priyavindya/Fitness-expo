@@ -9,50 +9,101 @@ import {
   KeyboardAvoidingView,
   Platform,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
-import { db } from '../../config'; // your Firebase config
-import { collection, addDoc } from 'firebase/firestore';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { doc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../../config';
 
 export default function SignupScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const validateEmail = (email: string) => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    return emailRegex.test(email);
+  };
 
   const handleSignup = async () => {
+    // Validation
     if (!fullName || !email || !password || !confirmPassword) {
-      Alert.alert('All fields are required');
+      Alert.alert('Error', 'All fields are required');
+      return;
+    }
+
+    if (!validateEmail(email)) {
+      Alert.alert('Error', 'Please enter a valid email address');
+      return;
+    }
+
+    if (password.length < 6) {
+      Alert.alert('Error', 'Password must be at least 6 characters');
       return;
     }
 
     if (password !== confirmPassword) {
-      Alert.alert('Passwords do not match');
+      Alert.alert('Error', 'Passwords do not match');
       return;
     }
 
+    setLoading(true);
+
     try {
-      await addDoc(collection(db, 'users'), {
-        fullName,
-        email,
-        password,
-        createdAt: new Date()
+      // Create user with Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Save additional user data to Firestore
+      await setDoc(doc(db, 'users', user.uid), {
+        uid: user.uid,
+        fullName: fullName,
+        email: email,
+        createdAt: new Date().toISOString(),
+        lastLogin: new Date().toISOString(),
       });
 
-      Alert.alert('Account created successfully!');
-      setFullName('');
-      setEmail('');
-      setPassword('');
-      setConfirmPassword('');
+      Alert.alert(
+        'Success', 
+        'Account created successfully!',
+        [
+          {
+            text: 'OK',
+            onPress: () => {
+              // Clear form
+              setFullName('');
+              setEmail('');
+              setPassword('');
+              setConfirmPassword('');
+              // Navigate to login
+              router.push('/login');
+            }
+          }
+        ]
+      );
 
-      // ✅ Navigate to login screen after successful signup
-      router.push('/login');
-
-    } catch (error) {
-      if (error instanceof Error) {
-        Alert.alert('Error submitting data', error.message);
-      } else {
-        Alert.alert('Unknown error occurred');
+    } catch (error: any) {
+      let errorMessage = 'An error occurred. Please try again.';
+      
+      switch (error.code) {
+        case 'auth/email-already-in-use':
+          errorMessage = 'This email is already registered. Please use a different email.';
+          break;
+        case 'auth/weak-password':
+          errorMessage = 'Password is too weak. Please choose a stronger password.';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address.';
+          break;
+        default:
+          errorMessage = error.message || errorMessage;
       }
+      
+      Alert.alert('Registration Failed', errorMessage);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -61,7 +112,7 @@ export default function SignupScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.container}
     >
-      <Text style={styles.title}>Sign Up</Text>
+      <Text style={styles.title}>Create Account</Text>
 
       <TextInput
         style={styles.input}
@@ -69,6 +120,7 @@ export default function SignupScreen() {
         placeholderTextColor="#888"
         value={fullName}
         onChangeText={setFullName}
+        autoCapitalize="words"
       />
 
       <TextInput
@@ -79,15 +131,17 @@ export default function SignupScreen() {
         onChangeText={setEmail}
         keyboardType="email-address"
         autoCapitalize="none"
+        autoCorrect={false}
       />
 
       <TextInput
         style={styles.input}
-        placeholder="Password"
+        placeholder="Password (min 6 characters)"
         placeholderTextColor="#888"
         value={password}
         onChangeText={setPassword}
         secureTextEntry
+        autoCapitalize="none"
       />
 
       <TextInput
@@ -97,14 +151,23 @@ export default function SignupScreen() {
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         secureTextEntry
+        autoCapitalize="none"
       />
 
-      <TouchableOpacity style={styles.signupButton} onPress={handleSignup}>
-        <Text style={styles.signupButtonText}>Sign Up</Text>
+      <TouchableOpacity 
+        style={[styles.signupButton, loading && styles.disabledButton]} 
+        onPress={handleSignup}
+        disabled={loading}
+      >
+        {loading ? (
+          <ActivityIndicator color="#fff" />
+        ) : (
+          <Text style={styles.signupButtonText}>Create Account</Text>
+        )}
       </TouchableOpacity>
 
       <TouchableOpacity onPress={() => router.push('/login')}>
-        <Text style={styles.linkText}>Already have an account? Login</Text>
+        <Text style={styles.linkText}>Already have an account? Sign In</Text>
       </TouchableOpacity>
     </KeyboardAvoidingView>
   );
@@ -144,6 +207,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginTop: 10,
     marginBottom: 20,
+  },
+  disabledButton: {
+    backgroundColor: '#166534',
   },
   signupButtonText: {
     color: '#fff',
