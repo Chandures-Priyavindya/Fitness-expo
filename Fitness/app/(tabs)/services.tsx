@@ -1,0 +1,137 @@
+import React from 'react';
+import { Link } from 'expo-router';
+
+
+import { Feather, AntDesign } from '@expo/vector-icons';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView } from 'react-native';
+
+const services = [
+  {
+    name: 'Fitness',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+  {
+    name: 'Yoga',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+  {
+    name: 'Gym',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+  {
+    name: 'Aerobics',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+  {
+    name: 'Boxing',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+  {
+    name: 'Zumba',
+    description: 'Get ready to burn off some serious fat with our high-quality products.',
+  },
+];
+
+export default function Services() {
+  return (
+    <View contentContainerStyle={styles.container}>
+      <Text style={styles.header}>Our Services</Text>
+      <View style={styles.serviceList}>
+        {services.map((service, index) => (
+          <View key={index} style={styles.serviceCard}>
+            <Text style={styles.serviceName}>{service.name}</Text>
+            <Text style={styles.serviceDescription}>{service.description}</Text>
+            <TouchableOpacity>
+              <Text style={styles.readMore}>Read More →</Text>
+            </TouchableOpacity>
+          </View>
+        ))}
+      </View>
+      {/* Bottom Navbar */}
+            <View style={styles.navbar}>
+              <Link href="/home" asChild>
+                <TouchableOpacity><Feather name="home" size={20} color="white" /></TouchableOpacity>
+              </Link>
+              <Link href="/two" asChild>
+                <TouchableOpacity><Feather name="activity" size={20} color="white" /></TouchableOpacity>
+              </Link>
+              <Link href="/three" asChild>
+                <TouchableOpacity><AntDesign name="appstore-o" size={20} color="white" /></TouchableOpacity>
+              </Link>
+              <Link href="/experts" asChild>
+                <TouchableOpacity><Feather name="user" size={20} color="white" /></TouchableOpacity>
+              </Link>
+              
+            </View>
+      
+    </View>
+    
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flexGrow: 1,
+    backgroundColor: '#1a1a1a',
+    alignItems: 'center',
+    paddingVertical: 20,
+  },
+  header: {
+    fontSize: 24,
+    fontWeight: 'bold',
+    color: '#6a0dad',
+    marginBottom: 20,
+  },
+  serviceList: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+  },
+  serviceCard: {
+    backgroundColor: '#333',
+    borderRadius: 10,
+    padding: 20,
+    margin: 10,
+    alignItems: 'center',
+    width: 150,
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.3,
+    shadowRadius: 4,
+    elevation: 5,
+  },
+  serviceName: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: '#1ea3cc',
+    marginBottom: 10,
+  },
+  serviceDescription: {
+    fontSize: 14,
+    color: '#ccc',
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  readMore: {
+    fontSize: 14,
+    color: '#6a0dad',
+    textDecorationLine: 'underline',
+  },
+  viewAll: {
+    fontSize: 16,
+    color: '#6a0dad',
+    marginTop: 20,
+    textDecorationLine: 'underline',
+  },
+  navbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingVertical: 10,
+    backgroundColor: '#1a2a27',
+    borderTopWidth: 1,
+    borderTopColor: '#333',
+  },
+});
